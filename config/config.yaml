@@ -1,0 +1,156 @@
+# Goal Placement Prediction Configuration
+
+# Data Settings
+data:
+  raw_path: "data/raw"
+  processed_path: "data/processed"
+  raw_file: "all_goals.csv"   # Expected real-data CSV name in raw_path
+  source: "real"              # Options: real, synthetic (synthetic requires explicit opt-in)
+  synthetic:
+    ronaldo_goals: 900        # Used only when source=synthetic or --use-synthetic flag is passed
+    mbappe_goals: 400
+  train_split: 0.7
+  val_split: 0.15
+  test_split: 0.15
+  random_seed: 42
+
+# Players
+players:
+  - name: "Cristiano Ronaldo"
+    id: "ronaldo"
+    dominant_foot: "right"
+    position: "forward"
+    teams:
+      - "Sporting CP"
+      - "Manchester United"
+      - "Real Madrid"
+      - "Juventus"
+      - "Al-Nassr"
+    career_start: 2002
+    
+  - name: "Kylian Mbappe"
+    id: "mbappe"
+    dominant_foot: "right"
+    position: "forward"
+    teams:
+      - "Monaco"
+      - "Paris Saint-Germain"
+      - "Real Madrid"
+    career_start: 2015
+
+# Goal Zones (6-zone grid)
+goal_zones:
+  num_zones: 6
+  zone_names:
+    1: "top_left"
+    2: "top_center"
+    3: "top_right"
+    4: "bottom_left"
+    5: "bottom_center"
+    6: "bottom_right"
+
+# Feature Engineering
+features:
+  categorical:
+    - competition_type  # league, champions_league, cup, international
+    - venue             # home, away, neutral
+    - shot_type         # open_play, penalty, free_kick, header
+    - body_part         # right_foot, left_foot, head
+    - assist_type       # through_ball, cross, cutback, individual, set_piece, none
+    - opponent_strength # weak, medium, strong, top
+    - game_state        # winning, drawing, losing
+    - period            # first_half, second_half, extra_time
+    
+  numerical:
+    - minute            # 0-120
+    - goals_in_match    # 0-5+
+    - recent_form       # goals in last 5 matches
+    - season_goals      # total goals this season
+    - fatigue_score     # 0-1 based on recent minutes
+    - distance_zone     # 1-4 (close to far)
+    - angle_score       # 0-1 (central to wide)
+    - score_diff        # -5 to +5
+
+# Model Configuration
+model:
+  type: "mlp"  # Options: mlp, lstm, transformer, ensemble
+  
+  mlp:
+    hidden_layers: [256, 128, 64]
+    dropout: 0.3
+    activation: "relu"
+    batch_norm: true
+    
+  lstm:
+    hidden_size: 128
+    num_layers: 2
+    dropout: 0.3
+    bidirectional: true
+    sequence_length: 10  # Last N goals for pattern
+    
+  transformer:
+    d_model: 128
+    nhead: 8
+    num_encoder_layers: 4
+    dropout: 0.1
+    max_seq_length: 50
+    
+  ensemble:
+    models: ["mlp", "lstm"]
+    weights: [0.6, 0.4]
+
+# Training Configuration
+training:
+  batch_size: 64
+  epochs: 100
+  learning_rate: 0.001
+  weight_decay: 0.0001
+  scheduler:
+    type: "cosine"  # Options: step, cosine, plateau
+    step_size: 20
+    gamma: 0.5
+    patience: 10  # For plateau scheduler
+  early_stopping:
+    patience: 15
+    min_delta: 0.001
+  
+# Class Weights (for imbalanced zones)
+class_weights:
+  auto: true  # Calculate from data
+  manual:
+    1: 1.2  # top_left
+    2: 1.0  # top_center
+    3: 1.2  # top_right
+    4: 1.0  # bottom_left
+    5: 0.8  # bottom_center (most common)
+    6: 1.0  # bottom_right
+
+# Evaluation
+evaluation:
+  metrics:
+    - accuracy
+    - precision
+    - recall
+    - f1_score
+    - confusion_matrix
+    - top_k_accuracy  # k=2,3
+  save_predictions: true
+
+# Visualization
+visualization:
+  plot_training_curves: true
+  plot_confusion_matrix: true
+  plot_zone_distribution: true
+  plot_feature_importance: true
+
+# Logging
+logging:
+  level: "INFO"
+  tensorboard: true
+  log_dir: "outputs/logs"
+  checkpoint_dir: "models/saved"
+
+# Inference
+inference:
+  confidence_threshold: 0.3
+  top_k_predictions: 3
